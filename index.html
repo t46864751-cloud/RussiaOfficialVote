@@ -1,0 +1,1513 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Единый Центр Голосования 2024</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Roboto+Mono:wght@400;700&display=swap');
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            font-family: 'Roboto Mono', monospace;
+            background: #0a0a0a;
+            color: #00ff00;
+            height: 100%;
+            width: 100%;
+            overflow-x: hidden;
+        }
+
+        /* Canvas confetti на переднем плане */
+        canvas[style*="position: fixed"] {
+            z-index: 9999 !important;
+            pointer-events: none;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0a0a0a; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #00ff00; 
+            border-radius: 3px;
+        }
+
+        .stats-bar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0,0,0,0.95);
+            padding: 8px 5px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 5px;
+            border-bottom: 2px solid #00ff00;
+            z-index: 100;
+            font-size: 0.65em;
+            backdrop-filter: blur(10px);
+        }
+
+        .stat-item {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            padding: 4px;
+            background: rgba(0,255,0,0.05);
+            border-radius: 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .stat-item.reset-btn {
+            cursor: pointer;
+            color: #ff4444;
+            background: rgba(255,0,0,0.1);
+            border: 1px solid #ff4444;
+        }
+
+        .stat-item.reset-btn:active {
+            background: #ff4444;
+            color: #000;
+        }
+
+        .main-menu {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 60px 10px 20px;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            position: relative;
+        }
+
+        .glitch-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.4em;
+            text-align: center;
+            text-transform: uppercase;
+            position: relative;
+            text-shadow: 0 0 10px #00ff00;
+            margin-bottom: 5px;
+            animation: glitch 2s infinite;
+            cursor: pointer;
+            user-select: none;
+            line-height: 1.2;
+            padding: 10px;
+        }
+
+        .glitch-title:active {
+            transform: scale(0.95);
+        }
+
+        @keyframes glitch {
+            0%, 90%, 100% { transform: translate(0); }
+            92% { transform: translate(-1px, 1px); }
+            94% { transform: translate(1px, -1px); }
+            96% { transform: translate(-1px, -1px); }
+        }
+
+        .subtitle {
+            color: #888;
+            margin-bottom: 20px;
+            font-size: 0.75em;
+            text-align: center;
+        }
+
+        .candidates-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 15px;
+            width: 100%;
+            max-width: 400px;
+            margin-top: 10px;
+        }
+
+        .candidate-card {
+            background: linear-gradient(145deg, #1e1e1e, #2a2a2a);
+            border: 2px solid #333;
+            border-radius: 15px;
+            padding: 20px 15px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        .candidate-card:hover, .candidate-card:active {
+            border-color: #00ff00;
+            transform: translateY(-3px);
+            box-shadow: 0 5px 20px rgba(0,255,0,0.2);
+        }
+
+        .candidate-card.good {
+            border-color: #00ff00;
+        }
+
+        .candidate-card.bad {
+            border-color: #ff0000;
+            opacity: 0.9;
+        }
+
+        .avatar-container {
+            width: 80px;
+            height: 80px;
+            margin: 0 auto 15px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 40px;
+            background: #0a0a0a;
+            border: 3px solid #444;
+        }
+
+        .good .avatar-container {
+            border-color: #00ff00;
+            box-shadow: 0 0 15px rgba(0,255,0,0.3);
+        }
+
+        .bad .avatar-container {
+            border-color: #ff0000;
+            box-shadow: 0 0 15px rgba(255,0,0,0.3);
+            filter: grayscale(0.3);
+        }
+
+        .candidate-name {
+            font-size: 1.2em;
+            font-weight: bold;
+            margin-bottom: 8px;
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        .good .candidate-name {
+            color: #00ff00;
+        }
+
+        .bad .candidate-name {
+            color: #ff4444;
+            filter: blur(1px);
+            font-size: 1.1em;
+        }
+
+        .vote-btn {
+            background: transparent;
+            border: 2px solid currentColor;
+            color: inherit;
+            padding: 10px 25px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-family: inherit;
+            font-weight: bold;
+            text-transform: uppercase;
+            transition: all 0.3s;
+            margin-top: 10px;
+            font-size: 0.9em;
+            width: 100%;
+            max-width: 200px;
+        }
+
+        .good .vote-btn {
+            color: #00ff00;
+            border-color: #00ff00;
+        }
+
+        .good .vote-btn:hover, .good .vote-btn:active {
+            background: #00ff00;
+            color: #000;
+        }
+
+        .bad .vote-btn {
+            color: #ff4444;
+            border-color: #ff4444;
+        }
+
+        .loading-screen {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            z-index: 1000;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            padding: 60px 10px 20px;
+            overflow-y: auto;
+        }
+
+        .terminal-window {
+            width: 100%;
+            max-width: 600px;
+            background: #0c0c0c;
+            border: 1px solid #333;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 0 30px rgba(0,255,0,0.1);
+            margin-bottom: 15px;
+            margin-top: 10px;
+        }
+
+        .terminal-header {
+            background: #1a1a1a;
+            padding: 8px;
+            display: flex;
+            gap: 6px;
+            border-bottom: 1px solid #333;
+            align-items: center;
+        }
+
+        .terminal-btn {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        .terminal-body {
+            padding: 12px;
+            font-size: 11px;
+            line-height: 1.5;
+            height: 250px;
+            overflow-y: auto;
+            font-family: 'Roboto Mono', monospace;
+        }
+
+        .log-line {
+            margin: 3px 0;
+            opacity: 0;
+            animation: fadeIn 0.3s forwards;
+            word-break: break-all;
+        }
+
+        @keyframes fadeIn {
+            to { opacity: 1; }
+        }
+
+        .log-success { color: #00ff00; }
+        .log-process { color: #ffff00; }
+        .log-error { color: #ff0000; }
+        .log-info { color: #00ffff; }
+
+        .progress-container {
+            width: 100%;
+            max-width: 600px;
+            height: 25px;
+            background: #1a1a1a;
+            border: 1px solid #333;
+            border-radius: 12px;
+            overflow: hidden;
+            position: relative;
+            margin: 10px 0;
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #00ff00, #00aa00);
+            width: 0%;
+            transition: width 0.5s;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            padding-right: 10px;
+            font-weight: bold;
+            color: #000;
+            font-size: 12px;
+            min-width: 30px;
+        }
+
+        .progress-text {
+            text-align: center;
+            margin-top: 8px;
+            font-size: 11px;
+            color: #888;
+            max-width: 600px;
+            width: 100%;
+        }
+
+        .success-screen {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #0d3328 0%, #0a0a0a 100%);
+            z-index: 1000;
+            flex-direction: column;
+            align-items: center;
+            overflow-y: auto;
+            padding: 50px 15px 20px;
+        }
+
+        .success-header {
+            text-align: center;
+            padding: 10px;
+            animation: slideDown 1s ease;
+            width: 100%;
+        }
+
+        @keyframes slideDown {
+            from { transform: translateY(-50px); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+
+        .success-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 1.8em;
+            color: #00ff00;
+            text-shadow: 0 0 20px #00ff00;
+            margin-bottom: 10px;
+            line-height: 1.2;
+        }
+
+        .medal {
+            font-size: 60px;
+            animation: rotate 3s linear infinite;
+            margin: 10px 0;
+            display: inline-block;
+        }
+
+        @keyframes rotate {
+            from { transform: rotateY(0deg); }
+            to { transform: rotateY(360deg); }
+        }
+
+        .achievements {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+            width: 100%;
+            max-width: 500px;
+            margin: 15px 0;
+        }
+
+        .achievement-card {
+            background: rgba(0,255,0,0.1);
+            border: 1px solid #00ff00;
+            border-radius: 10px;
+            padding: 12px;
+            text-align: center;
+            transform: scale(0);
+            animation: popIn 0.5s forwards;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-align: left;
+        }
+
+        @keyframes popIn {
+            to { transform: scale(1); }
+        }
+
+        .achievement-icon {
+            font-size: 28px;
+            flex-shrink: 0;
+        }
+
+        .achievement-text {
+            flex: 1;
+        }
+
+        .achievement-title {
+            color: #00ff00;
+            font-weight: bold;
+            margin-bottom: 2px;
+            font-size: 0.9em;
+        }
+
+        .achievement-desc {
+            color: #aaa;
+            font-size: 0.75em;
+        }
+
+        .fail-screen {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            z-index: 1000;
+            overflow: hidden;
+        }
+
+        .siren-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                45deg,
+                rgba(255,0,0,0.3),
+                rgba(255,0,0,0.3) 30px,
+                rgba(0,0,255,0.3) 30px,
+                rgba(0,0,255,0.3) 60px
+            );
+            animation: flash 0.2s infinite;
+            pointer-events: none;
+        }
+
+        @keyframes flash {
+            0%, 100% { opacity: 0.2; }
+            50% { opacity: 0.5; }
+        }
+
+        .emoji-rain {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        .falling-emoji {
+            position: absolute;
+            font-size: 24px;
+            animation: fall linear forwards;
+            pointer-events: none;
+            z-index: 6;
+        }
+
+        @keyframes fall {
+            0% {
+                transform: translateY(-50px) rotate(0deg);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(100vh) rotate(360deg);
+                opacity: 0.3;
+            }
+        }
+
+        .fail-content {
+            position: relative;
+            z-index: 10;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            text-align: center;
+            padding: 60px 15px 20px;
+            overflow-y: auto;
+        }
+
+        .fail-title {
+            font-family: 'Orbitron', sans-serif;
+            font-size: 2em;
+            color: #ff0000;
+            text-shadow: 0 0 30px #ff0000;
+            animation: shake 0.5s infinite;
+            margin-bottom: 15px;
+            line-height: 1.2;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
+
+        .fail-box {
+            background: rgba(0,0,0,0.9);
+            padding: 15px;
+            border-radius: 15px;
+            border: 2px solid #ff0000;
+            width: 100%;
+            max-width: 500px;
+            margin-bottom: 15px;
+        }
+
+        .fail-message {
+            font-size: 1em;
+            color: #ff4444;
+            margin-bottom: 10px;
+            line-height: 1.4;
+        }
+
+        .gulag-timer {
+            font-size: 1.5em;
+            color: #ff0000;
+            font-family: 'Orbitron', sans-serif;
+            margin: 10px 0;
+            text-shadow: 0 0 10px #ff0000;
+        }
+
+        .fail-stats {
+            color: #ff6666;
+            font-size: 0.85em;
+            line-height: 1.6;
+            margin: 10px 0;
+        }
+
+        .error-logs {
+            background: #330000;
+            padding: 8px;
+            border-radius: 8px;
+            margin-top: 10px;
+            font-family: monospace;
+            font-size: 0.7em;
+            text-align: left;
+            max-height: 120px;
+            overflow-y: auto;
+        }
+
+        .exit-menu-btn {
+            position: fixed;
+            top: 50px;
+            right: 10px;
+            z-index: 1001;
+            background: rgba(0,0,0,0.9);
+            border: 1px solid #00ff00;
+            color: #00ff00;
+            padding: 8px 15px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 0.75em;
+            font-weight: bold;
+            backdrop-filter: blur(5px);
+            transition: all 0.2s;
+        }
+
+        .exit-menu-btn:hover, .exit-menu-btn:active {
+            background: #00ff00;
+            color: #000;
+        }
+
+        .notification-stack {
+            position: fixed;
+            top: 100px;
+            right: 10px;
+            z-index: 2000;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-width: calc(100% - 20px);
+            width: 300px;
+            pointer-events: none;
+        }
+
+        .notification {
+            background: rgba(0,0,0,0.95);
+            border-left: 3px solid #00ff00;
+            padding: 12px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,255,0,0.3);
+            animation: slideInRight 0.3s ease;
+            backdrop-filter: blur(10px);
+            pointer-events: auto;
+            border: 1px solid #333;
+        }
+
+        @keyframes slideInRight {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        .notification-header {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin-bottom: 4px;
+            font-weight: bold;
+            color: #00ff00;
+            font-size: 0.9em;
+        }
+
+        .notification-body {
+            font-size: 0.8em;
+            color: #ccc;
+            line-height: 1.3;
+        }
+
+        .control-buttons {
+            position: fixed;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 10px;
+            z-index: 100;
+            width: calc(100% - 30px);
+            max-width: 600px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 12px 20px;
+            border: 2px solid;
+            background: rgba(0,0,0,0.9);
+            color: inherit;
+            font-family: inherit;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 25px;
+            text-transform: uppercase;
+            transition: all 0.3s;
+            font-size: 0.8em;
+            flex: 1;
+            min-width: 140px;
+            max-width: 200px;
+            text-align: center;
+        }
+
+        .btn:active {
+            transform: scale(0.95);
+        }
+
+        .btn-green {
+            color: #00ff00;
+            border-color: #00ff00;
+        }
+
+        .btn-green:hover, .btn-green:active {
+            background: #00ff00;
+            color: #000;
+            box-shadow: 0 0 20px #00ff00;
+        }
+
+        .btn-red {
+            color: #ff0000;
+            border-color: #ff0000;
+        }
+
+        .btn-red:hover, .btn-red:active {
+            background: #ff0000;
+            color: #000;
+        }
+
+        .clicker-game {
+            display: none;
+            position: fixed;
+            bottom: 80px;
+            right: 10px;
+            background: rgba(0,0,0,0.95);
+            border: 2px solid #00ff00;
+            border-radius: 12px;
+            padding: 15px;
+            width: 150px;
+            z-index: 50;
+            box-shadow: 0 0 20px rgba(0,255,0,0.2);
+        }
+
+        .clicker-title {
+            color: #00ff00;
+            font-size: 0.7em;
+            margin-bottom: 8px;
+            text-align: center;
+        }
+
+        .clicker-display {
+            font-size: 1.5em;
+            text-align: center;
+            margin-bottom: 8px;
+            font-family: 'Orbitron', sans-serif;
+            color: #00ff00;
+            text-shadow: 0 0 10px #00ff00;
+        }
+
+        .clicker-btn {
+            width: 100%;
+            padding: 8px;
+            background: #00ff00;
+            color: #000;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 1em;
+            transition: transform 0.1s;
+            font-family: inherit;
+        }
+
+        .clicker-btn:active {
+            transform: scale(0.9);
+        }
+
+        .clicker-hint {
+            font-size: 0.65em;
+            color: #666;
+            margin-top: 6px;
+            text-align: center;
+        }
+
+        .god-mode {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: linear-gradient(135deg, #ffd700, #ffed4e);
+            color: #000;
+            padding: 30px;
+            border-radius: 20px;
+            text-align: center;
+            z-index: 3000;
+            box-shadow: 0 0 50px rgba(255,215,0,0.8);
+            width: 90%;
+            max-width: 400px;
+            animation: godPulse 2s infinite;
+        }
+
+        @keyframes godPulse {
+            0%, 100% { box-shadow: 0 0 50px rgba(255,215,0,0.5); }
+            50% { box-shadow: 0 0 80px rgba(255,215,0,0.9); }
+        }
+
+        .god-title {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .god-text {
+            font-weight: bold;
+            margin-bottom: 15px;
+            font-size: 1.1em;
+        }
+
+        .god-perks {
+            background: rgba(0,0,0,0.1);
+            padding: 15px;
+            border-radius: 10px;
+            margin: 15px 0;
+            text-align: left;
+            font-size: 0.9em;
+        }
+
+        .god-perks div {
+            margin: 8px 0;
+        }
+
+        .matrix-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            opacity: 0.03;
+            z-index: 0;
+        }
+
+        @media (min-width: 768px) {
+            .stats-bar {
+                grid-template-columns: repeat(5, 1fr);
+                font-size: 0.8em;
+                padding: 10px;
+            }
+            
+            .glitch-title {
+                font-size: 2.2em;
+                margin-bottom: 10px;
+            }
+            
+            .candidates-grid {
+                grid-template-columns: repeat(3, 1fr);
+                max-width: 900px;
+                gap: 20px;
+            }
+            
+            .candidate-card {
+                padding: 25px 15px;
+            }
+            
+            .terminal-body {
+                height: 300px;
+                font-size: 13px;
+            }
+            
+            .success-title {
+                font-size: 2.5em;
+            }
+            
+            .fail-title {
+                font-size: 3em;
+            }
+            
+            .achievements {
+                grid-template-columns: repeat(2, 1fr);
+            }
+
+            .notification-stack {
+                top: 120px;
+                width: 350px;
+            }
+
+            .exit-menu-btn {
+                top: 70px;
+                right: 20px;
+                padding: 10px 20px;
+                font-size: 0.9em;
+            }
+
+            .clicker-game {
+                width: 180px;
+                bottom: 100px;
+            }
+
+            .clicker-display {
+                font-size: 2em;
+            }
+        }
+
+        @media (min-width: 1024px) {
+            .glitch-title {
+                font-size: 3em;
+            }
+            
+            .candidates-grid {
+                max-width: 1000px;
+            }
+        }
+
+        @supports (-webkit-touch-callout: none) {
+            .main-menu, .success-screen, .fail-content {
+                padding-bottom: 120px;
+            }
+        }
+
+        .hint-text {
+            color: #444;
+            font-size: 0.75em;
+            margin-top: 20px;
+            text-align: center;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas class="matrix-bg" id="matrixCanvas"></canvas>
+
+    <div class="stats-bar">
+        <div class="stat-item" title="Социальный рейтинг">
+            <span>🏆</span>
+            <span id="socialRating">1000</span>
+        </div>
+        <div class="stat-item" title="Баланс">
+            <span>💰</span>
+            <span id="totalMoney">0 ₽</span>
+        </div>
+        <div class="stat-item" title="Уровень патриота">
+            <span>🎖️</span>
+            <span id="patriotLevel">Новичок</span>
+        </div>
+        <div class="stat-item" title="Последний вход">
+            <span>📅</span>
+            <span id="lastVisit">Сегодня</span>
+        </div>
+        <div class="stat-item reset-btn" onclick="resetAll()" title="Сбросить всю статистику">
+            <span>🗑️</span>
+            <span>Сброс</span>
+        </div>
+    </div>
+
+    <div class="main-menu" id="mainMenu">
+        <h1 class="glitch-title" id="mainTitle" title="Тройной клик для секрета...">🇷🇺 ЕДИНЫЙ ЦЕНТР ГОЛОСОВАНИЯ</h1>
+        <p class="subtitle">Безопасно • Честно • Необратимо</p>
+        
+        <div class="candidates-grid">
+            <div class="candidate-card good" onclick="startVoteProcess('putin')">
+                <div class="avatar-container">🇷🇺</div>
+                <div class="candidate-name">В.В. Путин</div>
+                <div style="color: #888; font-size: 0.75em; margin-bottom: 8px;">Единственный правильный выбор</div>
+                <button class="vote-btn">Проголосовать</button>
+            </div>
+
+            <div class="candidate-card bad" onclick="startVoteProcess('trump')">
+                <div class="avatar-container">🦧</div>
+                <div class="candidate-name">Тр*мп</div>
+                <div style="color: #ff4444; font-size: 0.75em; margin-bottom: 8px;">❌ НЕДОПУСТИМО</div>
+                <button class="vote-btn">Ошибиться</button>
+            </div>
+
+            <div class="candidate-card bad" onclick="startVoteProcess('zelensky')">
+                <div class="avatar-container">🐽</div>
+                <div class="candidate-name">З*л*нск*й</div>
+                <div style="color: #ff4444; font-size: 0.75em; margin-bottom: 8px;">❌ УГРОЗА</div>
+                <button class="vote-btn">Предать</button>
+            </div>
+        </div>
+
+        <div class="hint-text">
+            Нажмите на заголовок 3 раза для секретного режима<br>
+            v2.024 • Blockchain Verified
+        </div>
+    </div>
+
+    <div class="loading-screen" id="loadingScreen">
+        <div class="terminal-window">
+            <div class="terminal-header">
+                <div class="terminal-btn" style="background: #ff5f56;"></div>
+                <div class="terminal-btn" style="background: #ffbd2e;"></div>
+                <div class="terminal-btn" style="background: #27c93f;"></div>
+                <span style="margin-left: 8px; color: #666; font-size: 11px;">root@voting-system:~</span>
+            </div>
+            <div class="terminal-body" id="terminalBody"></div>
+        </div>
+        <div class="progress-container">
+            <div class="progress-bar" id="progressBar">0%</div>
+        </div>
+        <div class="progress-text" id="progressText">Инициализация...</div>
+        
+        <div class="control-buttons" id="loadingControls" style="display: none; position: relative; bottom: auto; margin-top: 20px;">
+            <button class="btn btn-red" onclick="abortVote()">❌ Отмена</button>
+        </div>
+    </div>
+
+    <div class="success-screen" id="successScreen">
+        <button class="exit-menu-btn" onclick="backToMenu()">✕ Меню</button>
+        <div class="success-header">
+            <div class="success-title">🎉 ГОЛОС ПРИНЯТ!</div>
+            <div class="medal">🏅</div>
+            <p style="font-size: 0.9em; color: #00ff00; margin-top: 5px;">Верификация пройдена</p>
+            <p style="color: #666; font-size: 0.75em; margin-top: 5px;">ID: <span id="userId"></span></p>
+        </div>
+
+        <div class="achievements" id="achievements">
+            <div class="achievement-card" style="animation-delay: 0.1s">
+                <div class="achievement-icon">🎖️</div>
+                <div class="achievement-text">
+                    <div class="achievement-title">Идеальный Гражданин</div>
+                    <div class="achievement-desc">+5000 к рейтингу</div>
+                </div>
+            </div>
+            <div class="achievement-card" style="animation-delay: 0.2s">
+                <div class="achievement-icon">💰</div>
+                <div class="achievement-text">
+                    <div class="achievement-title">Денежный Перевод</div>
+                    <div class="achievement-desc">1 000 000 ₽</div>
+                </div>
+            </div>
+            <div class="achievement-card" style="animation-delay: 0.3s">
+                <div class="achievement-icon">🏠</div>
+                <div class="achievement-text">
+                    <div class="achievement-title">Жильё Обеспечено</div>
+                    <div class="achievement-desc">В очереди</div>
+                </div>
+            </div>
+            <div class="achievement-card" style="animation-delay: 0.4s">
+                <div class="achievement-icon">⛽</div>
+                <div class="achievement-text">
+                    <div class="achievement-title">Газ Дешевле</div>
+                    <div class="achievement-desc">Скидка 0.001%</div>
+                </div>
+            </div>
+        </div>
+
+        <div style="background: rgba(0,255,0,0.05); border: 1px solid #00ff00; border-radius: 10px; padding: 12px; margin: 15px 0; max-width: 500px; width: 100%; font-size: 0.85em;">
+            <div style="color: #00ff00; margin-bottom: 8px; font-weight: bold;">📋 Что дальше?</div>
+            <ul style="list-style: none; line-height: 1.6; color: #ccc;">
+                <li>✅ Голос в блокчейне</li>
+                <li>✅ Рейтинг повышен</li>
+                <li>✅ Доступ разрешён</li>
+                <li>⚠️ Следующий раз через 6 лет</li>
+            </ul>
+        </div>
+
+        <div style="height: 80px;"></div>
+    </div>
+
+    <div class="fail-screen" id="failScreen">
+        <button class="exit-menu-btn" onclick="backToMenu()" style="border-color: #ff0000; color: #ff0000;">✕ Меню</button>
+        <div class="siren-overlay"></div>
+        <div class="emoji-rain" id="emojiRain"></div>
+        
+        <div class="fail-content">
+            <div class="fail-title">⚠️ ТРЕВОГА ⚠️</div>
+            
+            <div class="fail-box">
+                <div class="fail-message">
+                    ОБНАРУЖЕНА ПОПЫТКА ГОЛОСОВАНИЯ<br>ЗА ЗАПРЕЩЁННОГО КАНДИДАТА
+                </div>
+                
+                <div class="gulag-timer" id="gulagTimer">60</div>
+
+                <div class="fail-stats">
+                    <div>🤡 Репутация уничтожена</div>
+                    <div>💩 Социальный рейтинг: -99999</div>
+                    <div>👎 Семья разочарована</div>
+                    <div>🚨 СБ уведомлена</div>
+                </div>
+
+                <div class="error-logs" id="errorLogs"></div>
+            </div>
+
+            <div style="height: 100px;"></div>
+        </div>
+    </div>
+
+    <div class="notification-stack" id="notificationStack"></div>
+
+    <div class="clicker-game" id="clickerGame">
+        <div class="clicker-title">Патриот-Кликер</div>
+        <div class="clicker-display" id="clickerCount">0</div>
+        <button class="clicker-btn" onclick="patriotClick()">🇷🇺 КЛИК!</button>
+        <div class="clicker-hint">+1 к рейтингу</div>
+    </div>
+
+    <div class="god-mode" id="godMode">
+        <div class="god-title">👑</div>
+        <div class="god-text">РЕЖИМ ВЕРХОВНОГО ПРАВИТЕЛЯ</div>
+        <div class="god-perks">
+            <div>✨ Все достижения разблокированы</div>
+            <div>✨ Бесконечные деньги</div>
+            <div>✨ Социальный рейтинг: ∞</div>
+            <div>✨ Иммунитет к ошибкам</div>
+        </div>
+        <button class="btn" style="background: #000; color: #ffd700; border-color: #000; margin-top: 10px; margin-right: 10px;" onclick="closeGodMode()">Закрыть</button>
+        <button class="btn" style="background: #ff0000; color: #fff; border-color: #ff0000; margin-top: 10px;" onclick="disableGodMode()">Отключить режим</button>
+    </div>
+
+    <div class="control-buttons" id="mainControls" style="display: none;">
+        <button class="btn btn-green" onclick="backToMenu()">🏠 Меню</button>
+        <button class="btn btn-green" onclick="resetAll()">🔄 Сброс</button>
+    </div>
+
+    <script>
+        let socialRating = parseInt(localStorage.getItem('socialRating')) || 1000;
+        let totalMoney = parseInt(localStorage.getItem('totalMoney')) || 0;
+        let patriotLevel = localStorage.getItem('patriotLevel') || 'Новичок';
+        let clickerCount = 0;
+        let godModeActive = false;
+        let titleClicks = 0;
+        let gulagInterval = null;
+
+        function updateStats() {
+            document.getElementById('socialRating').textContent = socialRating.toLocaleString();
+            document.getElementById('totalMoney').textContent = totalMoney.toLocaleString() + ' ₽';
+            document.getElementById('patriotLevel').textContent = patriotLevel;
+            
+            const lastVisit = localStorage.getItem('lastVisit');
+            if (lastVisit) {
+                document.getElementById('lastVisit').textContent = lastVisit;
+            }
+        }
+
+        function saveStats() {
+            localStorage.setItem('socialRating', socialRating);
+            localStorage.setItem('totalMoney', totalMoney);
+            localStorage.setItem('patriotLevel', patriotLevel);
+            localStorage.setItem('lastVisit', new Date().toLocaleDateString());
+        }
+
+        function generateId() {
+            return 'ID-' + Math.random().toString(36).substr(2, 9).toUpperCase();
+        }
+
+        document.getElementById('mainTitle').addEventListener('click', function(e) {
+            e.preventDefault();
+            titleClicks++;
+            
+            if (titleClicks === 3) {
+                activateGodMode();
+                titleClicks = 0;
+            }
+            
+            setTimeout(() => {
+                if (titleClicks < 3) titleClicks = 0;
+            }, 1000);
+        });
+
+        function activateGodMode() {
+            if (!godModeActive) {
+                godModeActive = true;
+                document.getElementById('godMode').style.display = 'block';
+                socialRating = 999999;
+                totalMoney = 999999999;
+                patriotLevel = 'Бог';
+                saveStats();
+                updateStats();
+                
+                confetti({
+                    particleCount: 300,
+                    spread: 180,
+                    origin: { y: 0.6 },
+                    colors: ['#ffd700', '#ffffff', '#ffed4e'],
+                    disableForReducedMotion: true
+                });
+                
+                addNotification({ title: '👑 GOD MODE', text: 'Секретный режим активирован!' });
+            }
+        }
+
+        function disableGodMode() {
+            if (confirm('Отключить God Mode и сбросить статистику?')) {
+                godModeActive = false;
+                localStorage.clear();
+                socialRating = 1000;
+                totalMoney = 0;
+                patriotLevel = 'Новичок';
+                clickerCount = 0;
+                saveStats();
+                updateStats();
+                closeGodMode();
+                addNotification({ title: '👑 God Mode', text: 'Режим отключен. Данные сброшены.' });
+                backToMenu();
+            }
+        }
+
+        function closeGodMode() {
+            document.getElementById('godMode').style.display = 'none';
+        }
+
+        function startVoteProcess(candidate) {
+            document.getElementById('mainMenu').style.display = 'none';
+            document.getElementById('loadingScreen').style.display = 'flex';
+            document.getElementById('loadingControls').style.display = 'none';
+            
+            const terminal = document.getElementById('terminalBody');
+            terminal.innerHTML = '';
+            
+            const logs = [
+                { text: 'Инициализация системы...', type: 'info', delay: 0 },
+                { text: 'Подключение к ЦИК...', type: 'process', delay: 400 },
+                { text: 'Проверка биометрии...', type: 'process', delay: 800 },
+                { text: 'Сканирование сетчатки...', type: 'process', delay: 1200 },
+                { text: 'Анализ лояльности...', type: 'process', delay: 1600 },
+                { text: `Выбор: ${candidate === 'putin' ? 'В.В. Путин' : 'НЕДОПУСТИМО'}`, type: candidate === 'putin' ? 'success' : 'error', delay: 2000 },
+                { text: 'Проверка на иностранного агента...', type: 'process', delay: 2400 },
+                { text: 'Шифрование данных...', type: 'process', delay: 2800 },
+                { text: 'Запись в блокчейн...', type: 'process', delay: 3200 },
+                { text: 'Финальная верификация...', type: 'process', delay: 3600 }
+            ];
+
+            let progress = 0;
+            const progressBar = document.getElementById('progressBar');
+            const progressText = document.getElementById('progressText');
+
+            logs.forEach((log, index) => {
+                setTimeout(() => {
+                    const line = document.createElement('div');
+                    line.className = `log-line log-${log.type}`;
+                    line.textContent = `[${new Date().toLocaleTimeString()}] ${log.text}`;
+                    terminal.appendChild(line);
+                    terminal.scrollTop = terminal.scrollHeight;
+
+                    progress = ((index + 1) / logs.length) * 100;
+                    progressBar.style.width = progress + '%';
+                    progressBar.textContent = Math.floor(progress) + '%';
+                    progressText.textContent = log.text;
+
+                    if (index === logs.length - 1) {
+                        setTimeout(() => {
+                            if (candidate === 'putin') {
+                                showSuccess();
+                            } else {
+                                showFail();
+                            }
+                        }, 800);
+                    }
+                }, log.delay);
+            });
+
+            setTimeout(() => {
+                document.getElementById('loadingControls').style.display = 'flex';
+            }, 1000);
+        }
+
+        function showSuccess() {
+            document.getElementById('loadingScreen').style.display = 'none';
+            document.getElementById('successScreen').style.display = 'flex';
+            document.getElementById('mainControls').style.display = 'flex';
+            document.getElementById('userId').textContent = generateId();
+            
+            // ПАТРИОТ-КЛИКЕР СРАЗУ
+            document.getElementById('clickerGame').style.display = 'block';
+            
+            if (!godModeActive) {
+                socialRating += 5000;
+                totalMoney += 1000000;
+                if (socialRating > 10000) patriotLevel = 'Ветеран';
+                else if (socialRating > 5000) patriotLevel = 'Активист';
+            }
+            
+            saveStats();
+            updateStats();
+
+            // Конфетти на переднем плане (z-index 9999)
+            let count = 0;
+            const confettiInterval = setInterval(() => {
+                if (count > 15) {
+                    clearInterval(confettiInterval);
+                    return;
+                }
+                confetti({
+                    particleCount: 40,
+                    angle: 60,
+                    spread: 55,
+                    origin: { x: 0 },
+                    colors: ['#ff0000', '#ffffff', '#0000ff'],
+                    disableForReducedMotion: true,
+                    zIndex: 9999
+                });
+                confetti({
+                    particleCount: 40,
+                    angle: 120,
+                    spread: 55,
+                    origin: { x: 1 },
+                    colors: ['#ff0000', '#ffffff', '#0000ff'],
+                    disableForReducedMotion: true,
+                    zIndex: 9999
+                });
+                count++;
+            }, 250);
+
+            const notifications = [
+                { title: '✅ Голос принят', text: 'Записано в блокчейн' },
+                { title: '💰 Бонус', text: '+1 000 000 ₽' },
+                { title: '🎖️ Ранг', text: `Теперь: ${patriotLevel}` },
+                { title: '🎮 Кликер', text: 'Доступен справа снизу!' }
+            ];
+
+            let delay = 500;
+            notifications.forEach(notif => {
+                setTimeout(() => addNotification(notif), delay);
+                delay += 600;
+            });
+        }
+
+        function showFail() {
+            document.getElementById('loadingScreen').style.display = 'none';
+            document.getElementById('failScreen').style.display = 'block';
+            document.getElementById('mainControls').style.display = 'flex';
+            
+            if (!godModeActive) {
+                socialRating = Math.max(0, socialRating - 9999);
+                patriotLevel = 'Предатель';
+                saveStats();
+                updateStats();
+            }
+
+            const errors = [
+                'CRITICAL_ERROR: WRONG_CHOICE',
+                'SYSTEM: PATRIOTISM_NOT_FOUND',
+                'WARNING: SOCIAL_RATING_CRITICAL',
+                'ALERT: AUTHORITIES_NOTIFIED',
+                'FATAL: GULAG_RESERVED'
+            ];
+            
+            const errorContainer = document.getElementById('errorLogs');
+            errorContainer.innerHTML = '<div style="color:#ff0000; margin-bottom:5px;">SYSTEM LOGS:</div>';
+            errors.forEach((err, i) => {
+                setTimeout(() => {
+                    errorContainer.innerHTML += `<div>${err}</div>`;
+                    errorContainer.scrollTop = errorContainer.scrollHeight;
+                }, i * 300);
+            });
+
+            let timeLeft = 60;
+            const timerEl = document.getElementById('gulagTimer');
+            if (gulagInterval) clearInterval(gulagInterval);
+            
+            gulagInterval = setInterval(() => {
+                timeLeft--;
+                if (timerEl) timerEl.textContent = timeLeft;
+                if (timeLeft <= 0) {
+                    clearInterval(gulagInterval);
+                    if (timerEl) timerEl.textContent = 'АРЕСТ';
+                }
+            }, 1000);
+
+            const emojis = ['🚨', '🤡', '💩', '👎', '⛔', '🚫', '❌', '💀'];
+            const rainContainer = document.getElementById('emojiRain');
+            
+            rainContainer.innerHTML = '';
+            
+            const emojiInterval = setInterval(() => {
+                if (document.getElementById('failScreen').style.display === 'none') {
+                    clearInterval(emojiInterval);
+                    return;
+                }
+                
+                const emoji = document.createElement('div');
+                emoji.className = 'falling-emoji';
+                emoji.textContent = emojis[Math.floor(Math.random() * emojis.length)];
+                emoji.style.left = Math.random() * 100 + '%';
+                emoji.style.animationDuration = (Math.random() * 2 + 3) + 's';
+                emoji.style.fontSize = (Math.random() * 20 + 20) + 'px';
+                
+                rainContainer.appendChild(emoji);
+                
+                setTimeout(() => {
+                    if (emoji.parentNode === rainContainer) {
+                        emoji.remove();
+                    }
+                }, 5000);
+            }, 200);
+
+            if (navigator.vibrate && !godModeActive) {
+                navigator.vibrate([300, 100, 300]);
+            }
+
+            addNotification({ title: '❌ КРИТИЧЕСКАЯ ОШИБКА', text: 'Ваш выбор отклонён системой' });
+        }
+
+        function addNotification({title, text}) {
+            const container = document.getElementById('notificationStack');
+            const notif = document.createElement('div');
+            notif.className = 'notification';
+            notif.innerHTML = `
+                <div class="notification-header">${title}</div>
+                <div class="notification-body">${text}</div>
+            `;
+            container.appendChild(notif);
+            setTimeout(() => notif.remove(), 4000);
+        }
+
+        function backToMenu() {
+            document.getElementById('successScreen').style.display = 'none';
+            document.getElementById('failScreen').style.display = 'none';
+            document.getElementById('mainMenu').style.display = 'flex';
+            document.getElementById('mainControls').style.display = 'none';
+            document.getElementById('clickerGame').style.display = 'none';
+            
+            if (gulagInterval) clearInterval(gulagInterval);
+            
+            document.getElementById('emojiRain').innerHTML = '';
+            updateStats();
+        }
+
+        function resetAll() {
+            if (confirm('Сбросить ВСЮ статистику? Это удалит все данные из localStorage!')) {
+                localStorage.clear();
+                socialRating = 1000;
+                totalMoney = 0;
+                patriotLevel = 'Новичок';
+                clickerCount = 0;
+                godModeActive = false;
+                titleClicks = 0;
+                updateStats();
+                backToMenu();
+                addNotification({ title: '♻️ Сброс', text: 'Все данные удалены' });
+            }
+        }
+
+        function abortVote() {
+            if (confirm('Прервать процесс?')) {
+                document.getElementById('loadingScreen').style.display = 'none';
+                document.getElementById('mainMenu').style.display = 'flex';
+                addNotification({ title: '⚠️ Отмена', text: 'Операция прервана' });
+            }
+        }
+
+        function patriotClick() {
+            clickerCount++;
+            document.getElementById('clickerCount').textContent = clickerCount;
+            
+            if (!godModeActive) {
+                socialRating += 1;
+                saveStats();
+                updateStats();
+            }
+            
+            if (clickerCount % 50 === 0) {
+                addNotification({ title: '🎮 Бонус!', text: `${clickerCount} кликов! +100` });
+                if (!godModeActive) {
+                    socialRating += 100;
+                    saveStats();
+                    updateStats();
+                }
+            }
+            
+            const btn = event.target;
+            btn.style.transform = 'scale(0.9)';
+            setTimeout(() => btn.style.transform = 'scale(1)', 100);
+            
+            if (clickerCount % 10 === 0) {
+                confetti({
+                    particleCount: 20,
+                    spread: 60,
+                    origin: { y: 0.8 },
+                    colors: ['#00ff00'],
+                    disableForReducedMotion: true,
+                    zIndex: 9999
+                });
+            }
+        }
+
+        const canvas = document.getElementById('matrixCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        resizeCanvas();
+
+        const chars = '0123456789АБВГДЕЁЖЗИКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ';
+        const drops = [];
+        const fontSize = 14;
+        let columns = Math.floor(canvas.width / fontSize);
+
+        for (let i = 0; i < columns; i++) {
+            drops[i] = Math.random() * canvas.height;
+        }
+
+        let frameCount = 0;
+        function drawMatrix() {
+            frameCount++;
+            if (frameCount % 3 !== 0) {
+                requestAnimationFrame(drawMatrix);
+                return;
+            }
+            
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.fillStyle = '#00ff00';
+            ctx.font = fontSize + 'px monospace';
+
+            for (let i = 0; i < drops.length; i++) {
+                const text = chars[Math.floor(Math.random() * chars.length)];
+                ctx.fillText(text, i * fontSize, drops[i] * fontSize);
+                
+                if (drops[i] * fontSize > canvas.height && Math.random() > 0.975) {
+                    drops[i] = 0;
+                }
+                drops[i]++;
+            }
+            requestAnimationFrame(drawMatrix);
+        }
+
+        drawMatrix();
+
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            columns = Math.floor(canvas.width / fontSize);
+            drops.length = columns;
+            for (let i = 0; i < columns; i++) {
+                if (!drops[i]) drops[i] = Math.random() * canvas.height;
+            }
+        });
+
+        updateStats();
+        
+        console.log('%c🔒 СИСТЕМА ЗАЩИЩЕНА', 'color: #00ff00; font-size: 16px; font-weight: bold;');
+        console.log('%cСекрет: тройной клик на заголовок', 'color: #ffd700;');
+    </script>
+</body>
+</html>
